@@ -25,10 +25,10 @@ Create a file called `local_settings.py` alongside `settings.py`, using the foll
 	STRAVA_CLIENT_ID = "####"
 
 * You'll need to attain your own API credentials for the services which require them (Strava, Dropbox, and RunKeeper). If you don't need to connect to these services, just leave the template unchanged (the file must still exist).
-* tapiriik uses two different credential sets for Dropbox, one for `App/` folder access and another for full access. You can just use the same credentials in both places
+* tapiriik uses two different credential sets for Dropbox, one for `Apps/` folder access and another for full access. You can just use the same credentials in both places
 
 ### Startup
-1. Start mongod
+1. Start `mongod`
 2. Run `python manage.py runserver` to start the web interface - you should now be able to navigate to [localhost:8000](http://localhost:8000) and marvel at your very own copy of tapiriik.com
 3. Run `python ./sync_worker.py` to start a synchronization worker (otherwise you'll only ever see "Queueing to Synchronize," and we know how fun *that* is)
 
