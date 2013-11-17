@@ -18,10 +18,10 @@ I will attempt to use "function" when referring to an idempotent operation which
 
 ## Object Hierarchy
 ### Sync
-contains the main synchronization methods (`PerformGlobalSync` and `PerformUserSync`), and associated functions for deduplicating & coalescing activities, determining destination services, etc.
+Contains the main synchronization methods (`PerformGlobalSync` and `PerformUserSync`), and associated functions for deduplicating & coalescing activities, determining destination services, etc.
 
 ### User
-contains a list of dicts (`user["ConnectedServices"]=[{"Service": "strava", "ID":ObjectId("1234")},...]`) referencing the user's Service Records, along with other metadata (next sync time, total sync error count, etc.)
+Contains a list of dicts (`user["ConnectedServices"] = [{"Service": "strava", "ID": ObjectId("1234")}, ...]`) referencing the user's Service Records, along with other metadata (next sync time, total sync error count, etc.)
 
 ### ServiceRecord
 Representation of a Service Record, includes methods to retrieve and update configuration of that specific Record. 
@@ -60,7 +60,7 @@ ServiceExceptions generated in Services are eventually turn into Sync Errors, wh
 
   - May apply to a specific activity, or an entire account.
   - May be blocking (that scope will not be processed until the error is cleared).
-  - May be displayed to the user
+  - May be displayed to the user.
   - May allow user intervention to clear a blocking error (e.g. user is prompted to re-authenticate after an authentication failure). Currently, all exceptions displayed to the user require user intervention.
     - Clearing happens in groups (e.g. all 400 authentication failures are cleared at once).
 
@@ -75,17 +75,17 @@ Exceptions thrown in `DownloadActivityList()` will result the service being omit
 
 #### UserException
 
-Passed as `user_exception` when initializing a ServiceException. The constructor takes the following arguments:
+ServiceExceptions thrown with a UserException given will be displayed to the user as a an error on the dashboard. The constructor takes the following arguments:
 
   - `type` (required) - one of `UserExceptionType.Authorization`, `UserExceptionType.AccountFull` or `UserExceptionType.AccountExpired`. Determines which message is shown to the user.
-  - `InterventionRequired` (required) - currently all of the UserExceptionTypes assume this is set to True and offer the user a way to clear the associated Sync Error by performing the appropriate action (e.g. successfully reauthorizing the Service Record's remote account)
-  - `ClearGroup` - specifies the group that the Sync Error should be cleared with, defaulting to the `type` if not specified. 
+  - `intervention_required` (required) - currently all of the UserExceptionTypes assume this is set to True and offer the user a way to clear the associated Sync Error by performing the appropriate action (e.g. successfully reauthorizing the Service Record's remote account)
+  - `clear_group` - Clearing one error in a given clear_group clears all other errors in that group. Defaults to `type` if not specified.
 
 ### Exclusions
 
-`APIExcludeActivity` generated within the Service are turned into Exclusions. An exclusion applies to a specific activity (identified either by the external ID or a Activity object) in a specific Service Record. Exclusions may be permanent (never cleared) or not permanent (exist only until the beginning of the next synchronization).
+`APIExcludeActivity` generated within calls to `DownloadActivityList()` or `DownloadActivity()` are turned into Exclusions. An Exclusion applies to a specific activity (identified either by the external ID or a Activity object) in a specific Service Record. Exclusions may be permanent (never cleared) or not permanent (exist only until the beginning of the next synchronization). Excluding an Activity means that the excluding Service will not be called upon to provide further information regarding that Activity (but other Services may be, should they posses the same Activity).
 
-When excluding activities in `DownloadActivityList()`, do not raise the `APIExcludeActivity` - instead, append it to a list to be returned as the second member of the tuple. Otherwise, raise it as an exception. Do not raise `APIExcludeActivity` within UploadActivity.
+When excluding activities in `DownloadActivityList()`, do not raise the `APIExcludeActivity` - instead, append it to a list to be returned as the second member of the tuple.
 
 The `APIExcludeActivity` constructor takes the following arguments:
 
