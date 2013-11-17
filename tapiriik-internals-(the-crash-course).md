@@ -1,0 +1,163 @@
+## Terminology
+- **User**: A dict representing a user of tapiriik.
+- **Service**: A module, implementing the ServiceBase class, which interacts with a remote site.
+- **Service Record**/**Connection**: An object representing a user's connection to a Service.
+- **Activity**: A fitness activity. 
+- **Activity UID**: The unique ID of an activity. *NOT* used for deduplication.
+- **External ID**: An ID provided by a remote site.
+- **Extended Authorization** vs **Authorization**: Authorization is for storing regular authorization data, Extended Authorization is for storing data the user must opt-in to remember (i.e. passwords).
+- **Flow Exception**: Allow the user to control which direction activities flow between connected sites.
+- **Exclusion**: An activity may be Excluded if it is not suitable for synchronization: occurs too far in the future, corrupt source files, etc. See below for details.
+- **Sync Error**: An error generated during synchronization. See below for the complete guide.
+- **Synchronization Worker**: The process that performs the actual synchronization.
+- **Synchronization Watchdog**: The process that monitors the Synchronization Workers for stalling or crashes.
+- **Stats cron**: The process that calculates and stores all synchronization statistics.
+
+
+I will attempt to use "function" when referring to an idempotent operation which returns its results, and "method" otherwise. Parameters not marked as (required) are optional.
+
+## Object Hierarchy
+### Sync
+contains the main synchronization methods (`PerformGlobalSync` and `PerformUserSync`), and associated functions for deduplicating & coalescing activities, determining destination services, etc.
+
+### User
+contains a list of dicts (`user["ConnectedServices"]=[{"Service": "strava", "ID":ObjectId("1234")},...]`) referencing the user's Service Records, along with other metadata (next sync time, total sync error count, etc.)
+
+### ServiceRecord
+Representation of a Service Record, includes methods to retrieve and update configuration of that specific Record. 
+  * `ExternalID`, `Authorization` and `ExtendedAuthorization` are the values returned by the Service's `Authorize()` function. See above for the difference between `Authorization` and `ExtendedAuthorization`.
+  * `SynchronizedActivities` is a list of Activity UIDs which the remote account is known to posses.
+  * `Config` is a dict of configuration variables for that service - please use the `GetConfiguration()` function instead, as it automatically resolves default configuration variables.
+  * `Service` is a dynamic reference to the Service that the Service Record represents a connection to. 
+  * `SyncErrors` and `SyncExclusions` are lists of errors and exclusions, maintained by the synchronization core. Do not directly modify these, instead, raise appropriate exceptions within the Service. Do not access them during a synchronization (they will be empty).
+
+### Activity
+Representation of a single activity. Includes all raw activity data, summary statistics, metadata (timezone, type, etc.) and any data attached to it by the originating Service(s).
+  * `ActivityType` (`Activity.Type`) - an enum of all the known types of activities. 
+  * `ActivityStatistics` (`Activity.Stats`) - includes members for each group of statistics (e.g. heart rate, power)
+    * `ActivityStatistic` (e.g. `Activity.Stats.HR`) - includes a standard set of metrics for each statistic group: Value, Average, Max, Min, Gain, Loss. 
+      * Not all metrics are relevant to each grouping (e.g. `HR.Gain` or `Distance.Average`), and not all services populate all relevant metrics.
+      * Each `ActivityStatistic` has an associated unit of measure (`ActivityStatisticUnit`, in `ActivityStatistic.Unit`), and can be represented in any desired unit (within reason) using the `asUnits(ActivityStatisticUnit.xyz)` function.
+  * `Lap` (`Activity.Laps`) - representation of a single lap.
+    * In the case of stationary activities without lap information, the `Laps` list may be left empty (although Services may interpret the activity as having a single lap, as required by the remote site).
+    * `ActivityStatistics` (`Lap.Stats`) also appear here - the statistics only apply to this lap
+    * `Waypoint` (`Lap.Waypoints`) are a single data point in the lap. All `Waypoint`s must contain a `Timestamp` (datetime) and a `Type` (`WaypointType.xyz`)
+      * They may additionally contain any combination of the following members (if not, the member will be `None`)
+        * `Location` - an object containing at either a Latitude and Longitude (WGS84), an `Altitude` (m), or both.
+        * `HR` - BPM
+        * `Calories` - kilocalories burned up until and including that point in the Activity
+        * `Distance` - distance travelled (m) up until including that point in the Activity
+        * `Power` - Watts
+        * `Cadence` - RPM (run/bike cadence are not accounted for separately)
+        * `Temp` - ºC
+
+### FITIO, TCXIO, GPXIO
+Classes to support generation of their respective file formats from an Activity (`Dump(act)`) or creation of an Activity from an existing file (`Parse(data)`). Function signatures vary slightly.
+
+## Picking the right Exception
+### Errors
+ServiceExceptions generated in Services are eventually turn into Sync Errors, which...
+
+  - May apply to a specific activity, or an entire account.
+  - May be blocking (that scope will not be processed until the error is cleared).
+  - May be displayed to the user
+  - May allow user intervention to clear a blocking error (e.g. user is prompted to re-authenticate after an authentication failure). Currently, all exceptions displayed to the user require user intervention.
+    - Clearing happens in groups (e.g. all 400 authentication failures are cleared at once).
+
+All of these attributes are set through the constructor of the `ServiceException` (or its little-used entirely-useless subclass `APIException`):
+
+  - `message` (required)
+  - `scope` - one of `ServiceExceptionScope.Service` or `ServiceExceptionScope.Account`
+  - `block` - boolean for whether the error should block processing of the given scope
+  - `user_exception` - an instance of `UserException`
+
+Exceptions thrown in `DownloadActivityList()` will result the service being omitted ("excluded" is the term used in the sync core) from the remainder of the synchronization. 
+
+#### UserException
+
+Passed as `user_exception` when initializing a ServiceException. The constructor takes the following arguments:
+
+  - `type` (required) - one of `UserExceptionType.Authorization`, `UserExceptionType.AccountFull` or `UserExceptionType.AccountExpired`. Determines which message is shown to the user.
+  - `InterventionRequired` (required) - currently all of the UserExceptionTypes assume this is set to True and offer the user a way to clear the associated Sync Error by performing the appropriate action (e.g. successfully reauthorizing the Service Record's remote account)
+  - `ClearGroup` - specifies the group that the Sync Error should be cleared with, defaulting to the `type` if not specified. 
+
+### Exclusions
+
+`APIExcludeActivity` generated within the Service are turned into Exclusions. An exclusion applies to a specific activity (identified either by the external ID or a Activity object) in a specific Service Record. Exclusions may be permanent (never cleared) or not permanent (exist only until the beginning of the next synchronization).
+
+When excluding activities in `DownloadActivityList()`, do not raise the `APIExcludeActivity` - instead, append it to a list to be returned as the second member of the tuple. Otherwise, raise it as an exception. Do not raise `APIExcludeActivity` within UploadActivity.
+
+The `APIExcludeActivity` constructor takes the following arguments:
+
+ - `message` (required)
+ - `activity` (required if not being raised from within `DownloadActivity` AND if `activityId` is not specified) - an instance of an Activity which is to be excluded
+ - `activityId` (required if not being raised from within `DownloadActivity` AND if `activity` is not specified) - a unique identifier of the activity to be excluded
+ - `permanent` (required) - whether the exclusion should apply permanently (e.g. corrupt file) or until the next synchronization (e.g. a live-tracking activity in progress).
+
+
+## I hate time zones
+Some sites have great timezone support, some don't. In order to deal with the case of transferring activities from a TZ-naive source to a TZ-aware destination, and to ease deduplication, there are several built in methods on the Activity object.
+
+pytz is used for all timezone operations.
+
+### `Activity.EnsureTZ()`
+Long story short, ensures that every timestamp within the activity is TZ-aware, and that `Activity.TZ` is set appropriately. Calls `CalulcateTZ()` in all cases.
+
+### `Activity.CalculateTZ()`
+Attempts to determine a time zone for the activity. The most common case involves looking up the first geographic coordinate in the activity in a database of timezone boundaries. 
+
+ - If there are no geographic Waypoints in the activity, or you wish to override the point used for calculation, you may supply `loc=Location()`. 
+ - If no geographic Waypoints exist and no `loc` is specified (as is the case with stationary activites), the calculation will fall back to the value of `FallbackTZ` (populated by the synchronization core, determined by the timezone of the user the last time they visited tapiriik.com).
+ - If none of the above apply, the calculation will fail.
+
+The calculation sets `Activity.TZ` but does not change the timezones associated with any of the timestamps within the Activity.
+
+### `Activity.AdjustTZ()` and `Activity.DefineTZ()`
+These methods update all the timestamps contained within the activity to reflect the current value of `Activity.TZ`. Use `DefineTZ()` when the timestamps are TZ-naive, and `AdjustTZ()` when the timestamps are already TZ-aware.
+
+
+## Deduplication
+The rules to deduplicate activities are described in `_accumulateActivities` - in short, activities with the same start times OR activities with start times within a defined leeway OR activities with the same start minute and second but a start hour varying by ± 38 hours are considered duplicates.
+
+Once Activities are determined to be duplicate, their details are coalesced into a single Activity. In general, the first activity to be listed is given preference, with exceptions for...
+
+ - Start/End time - the timezone from the latter activity will apply to the former if the former is not TZ-aware and the latter is.
+ - Activity Type - the most specific activity type is chosen (e.g. Mountain Biking over Cycling)
+ - Private - the most restrictive setting is chosen
+ - Stationary - False overrides True
+ - Stats - they are averaged
+
+## Creating your own Service
+
+Great! It's not all that hard, you could probably figure it out just by looking at the existing Services. Here are some areas to watch out for:
+
+### Authorization
+
+Services may authorize remote accounts via OAuth or direct Username/Password entry. 
+
+#### OAuth
+Services should specify the appropriate `UserAuthorizationURL`, and implement `GenerateUserAuthorizationURL` if the authorization URL must be unique (take a look at Dropbox for an example of this). This is the URL that the user will be redirected to when they click Connect. The appropriate return URL can be generated with `WEB_ROOT + reverse("oauth_return", kwargs={"service": "serviceid"})`
+
+Once the user returns from a successful OAuth transaction, `RetrieveAuthorizationToken()` will be called. 
+
+#### Username/Password
+Services must still specify a UserAuthorizationURL (which will be local to tapiriik - see Endomondo for an example). When a user attempts to authorize, `Authorize()` is called.
+
+The Service should specify `RequiresExtendedAuthorizationDetails = True` if storage of the raw credentials is required (i.e. use of Extended Authorization) is required. If this is True and no Extended Authorization details are available (i.e. user did not opt to have them remembered), the Service will be omitted from synchronization.
+
+#### What to return from  `RetrieveAuthorizationToken()`/`Authorize()`
+You should return a triple containing:
+
+- External ID of the remote account (required)
+- Authorization dict - this will be stored directly in the Service Record. If no authorization details are appropriate (e.g. they are all in Extended Authorization), an empty dict must be specified.
+- Extended Authorization dict - this will be made available in the Service Record (where it is stored varies on whether the user opted to save their credentials). The `CredentialStorage` class should be used when appropriate. If no extended authorization details are appropriate, omit this.
+
+### `DownloadActivityList()`
+tapiriik operates with two different modes of synchronization: partial and exhaustive/full. If the `exhaustive` kwarg is set, this function should only return the most recent *n* activities for the given Service Record (common values for *n* are 50 and 25). The exact number returned in this case is not important, just that we are not enumerating thousands of activities over tens of pages, since new activities are only likely to appear in the recent past.
+
+The `Activity.ServiceData` member is available to store data like remote activity IDs. If set here, its value is made available (in the same member) in future calls to `DownloadActivity()`.
+
+This method should return a tuple, the first member being a list of Activities, the second a list of APIExcludeExceptions. If activities are excluded, they should be omitted from the former list.
+
+### WTH is `WebInit()`?
+It's a method called only when the web interface is starting up (i.e. not in the synchronization worker), allowing you to make Django calls like `reverse()`.
