@@ -26,7 +26,7 @@ Create a file called `local_settings.py` alongside `settings.py`, using the foll
         
     RWGPS_APIKEY = "####"
 
-* You'll need to attain your own API credentials for the services which require them (Strava, Dropbox, and RunKeeper). If you don't need to connect to these services, just leave the template unchanged (the file must still exist).
+* You'll need to attain your own API credentials for the services which require them (Strava, Dropbox, RideWithGPS, and RunKeeper). If you don't need to connect to these services, just leave the template unchanged (the file must still exist).
 * tapiriik uses two different credential sets for Dropbox, one for `Apps/` folder access and another for full access. You can just use the same credentials in both places
 
 ### Timezone database initialization
