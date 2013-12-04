@@ -3,7 +3,9 @@
 - **Service**: A module, implementing the ServiceBase class, which interacts with a remote site.
 - **Service Record**/**Connection**: An object representing a user's connection to a Service.
 - **Activity**: A fitness activity. 
-- **Activity UID**: The unique ID of an activity. *NOT* used for deduplication.
+- **Non-GPS Activity**: an activity without GPS data
+- **Stationary Activity**: an activity with statistical data, but no GPS track *or sensor data* (i.e. stationary activities a subset of non-GPS activities).
+- **Activity UID**: The unique ID of an activity. *NOT* used for deduplication, but is used to locally record activity presence on remote services.
 - **External ID**: An ID provided by a remote site.
 - **Extended Authorization** vs **Authorization**: Authorization is for storing regular authorization data, Extended Authorization is for storing data the user must opt-in to remember (i.e. passwords).
 - **Flow Exception**: Allow the user to control which direction activities flow between connected sites.
@@ -33,26 +35,36 @@ Representation of a Service Record, includes methods to retrieve and update conf
 
 ### Activity
 Representation of a single activity. Includes all raw activity data, summary statistics, metadata (timezone, type, etc.) and any data attached to it by the originating Service(s).
+  * `Stationary` - marks the activity as Stationary - must be set in either DownloadActivityList or DownloadActivity (see below)
   * `ActivityType` (`Activity.Type`) - an enum of all the known types of activities. 
   * `ActivityStatistics` (`Activity.Stats`) - includes members for each group of statistics (e.g. heart rate, power)
     * `ActivityStatistic` (e.g. `Activity.Stats.HR`) - includes a standard set of metrics for each statistic group: Value, Average, Max, Min, Gain, Loss. 
       * Not all metrics are relevant to each grouping (e.g. `HR.Gain` or `Distance.Average`), and not all services populate all relevant metrics.
       * Each `ActivityStatistic` has an associated unit of measure (`ActivityStatisticUnit`, in `ActivityStatistic.Unit`), and can be represented in any desired unit (within reason) using the `asUnits(ActivityStatisticUnit.xyz)` function.
   * `Lap` (`Activity.Laps`) - representation of a single lap.
-    * In the case of stationary activities without lap information, the `Laps` list may be left empty (although Services may interpret the activity as having a single lap, as required by the remote site).
-    * `ActivityStatistics` (`Lap.Stats`) also appear here - the statistics only apply to this lap
-    * `Waypoint` (`Lap.Waypoints`) are a single data point in the lap. All `Waypoint`s must contain a `Timestamp` (datetime) and a `Type` (`WaypointType.xyz`)
+    * In the case of stationary activities without lap information, the `Laps` list must still be populated with a single lap. The statistics of said lap must be identical to the activity as a whole.
+    * All laps must have a StartTime and EndTime. Ideally this would be "total time" (vs. moving time, in Lap.Stats.MovingTime), but can also represent moving time (in which case, Lap.Stats.MovingTime should still be set appropriately).
+    * `ActivityStatistics` also appear here (in `Lap.Stats`) - these statistics apply only to this lap (e.g. Distance should be the distance travelled between the StartTime and EndTime)
+    * `Waypoint` is a single data point in the lap - inserted chronologically into `Lap.Waypoints`. All `Waypoint`s must contain a `Timestamp` (datetime) and a `Type` (`WaypointType.xyz`). Laps do not need Waypoints - note the section on stationary activities.
       * They may additionally contain any combination of the following members (if not, the member will be `None`)
-        * `Location` - an object containing at either a Latitude and Longitude (WGS84), an `Altitude` (m), or both.
+        * `Location` - an object containing at either a Latitude and Longitude (WGS84), an `Altitude` (m), or both. Not required, but currently if an activity has waypoints, at least one must contain a valid Lat/Lng.
         * `HR` - BPM
         * `Calories` - kilocalories burned up until and including that point in the Activity
         * `Distance` - distance travelled (m) up until including that point in the Activity
         * `Power` - Watts
-        * `Cadence` - RPM (run/bike cadence are not accounted for separately)
+        * `Cadence` - RPM
+        * `RunCadence` - SPM
+        * `Speed` - m/s
         * `Temp` - ºC
 
-### FITIO, TCXIO, GPXIO
+### FITIO, TCXIO, GPXIO, PWXIO
 Classes to support generation of their respective file formats from an Activity (`Dump(act)`) or creation of an Activity from an existing file (`Parse(data)`). Function signatures vary slightly.
+
+## Stationary activities
+Stationary activities are handled in the same structures as regular activities. Stationary activities must be marked as such via `Activity.Stationary=[True|False]`. This will disable checks for minimum waypoint count (etc.) and is used by some services in determining the appropriate upload method. Activities should be marked as soon as possible (i.e. if it can be determined in `DownloadActivityList`), and must be set before the time the activity is sanity checked (after `DownloadActivity`). Otherwise, the flag should remain at the default state (`Stationary = None`) to allow effective coalescing when deduplicating activities.
+
+### Stationary vs. Non-GPS
+Unlike stationary activities, non-GPS activities can still have sensor data recorded in Waypoints (and therefore should not be flagged as Stationary). Services should be written to allow for uploading Waypoints without Location, although they may ignore such waypoints if the remote site does not support them (e.g. GPX export).
 
 ## Picking the right Exception
 ### Errors
