@@ -37,6 +37,10 @@ Representation of a Service Record, includes methods to retrieve and update conf
 Representation of a single activity. Includes all raw activity data, summary statistics, metadata (timezone, type, etc.) and any data attached to it by the originating Service(s).
   * `Stationary` - marks the activity as Stationary - must be set in either DownloadActivityList or DownloadActivity (see below)
   * `ActivityType` (`Activity.Type`) - an enum of all the known types of activities. 
+  * `Device` (`Activity.Device`) - an object specifying the device where the activity data originated, if known (otherwise None)
+    * `Serial` (`Activity.Device.Serial`) - the serial number of the device - must be an integer for proper behaviour in FIT and TCX export
+    * `VersionMajor`/`VersionMinor` (`Activity.Device.VersionMajor`/`Activity.Device.VersionMinor`) - the version of the device. These correspond with TCX's VersionMajor and VersionMinor elements, and are represented as `Major.Minor` in FIT export (following Garmin's practice)
+    * `DeviceIdentifier` (`Activity.Device.Identifier`) - an object specifying the model of device where the activity data originated, if known. Refer to TCXIO, FITIO, and `devices.py` for examples of usage.
   * `ActivityStatistics` (`Activity.Stats`) - includes members for each group of statistics (e.g. heart rate, power)
     * `ActivityStatistic` (e.g. `Activity.Stats.HR`) - includes a standard set of metrics for each statistic group: Value, Average, Max, Min, Gain, Loss. 
       * Not all metrics are relevant to each grouping (e.g. `HR.Gain` or `Distance.Average`), and not all services populate all relevant metrics.
@@ -70,20 +74,20 @@ Unlike stationary activities, non-GPS activities can still have sensor data reco
 ### Errors
 ServiceExceptions generated in Services are eventually turn into Sync Errors, which...
 
-  - May apply to a specific activity, or an entire account.
+  - May apply to a specific activity, or an entire remote account.
   - May be blocking (that scope will not be processed until the error is cleared).
   - May be displayed to the user.
   - May allow user intervention to clear a blocking error (e.g. user is prompted to re-authenticate after an authentication failure). Currently, all exceptions displayed to the user require user intervention.
     - Clearing happens in groups (e.g. all 400 authentication failures are cleared at once).
 
-All of these attributes are set through the constructor of the `ServiceException` (or its little-used entirely-useless subclass `APIException`):
+All of these attributes are set through the constructor of the `ServiceException` (or its little-used, entirely-useless subclass `APIException`):
 
   - `message` (required)
   - `scope` - one of `ServiceExceptionScope.Service` or `ServiceExceptionScope.Account`
   - `block` - boolean for whether the error should block processing of the given scope
   - `user_exception` - an instance of `UserException`
 
-Exceptions thrown in `DownloadActivityList()` will result the service being omitted ("excluded" is the term used in the sync core) from the remainder of the synchronization. 
+Exceptions thrown in `DownloadActivityList()` will result the service being omitted ("excluded" is the term used in the handling code) from the remainder of the synchronization. 
 
 #### UserException
 
@@ -92,6 +96,8 @@ ServiceExceptions thrown with a UserException given will be displayed to the use
   - `type` (required) - one of `UserExceptionType.Authorization`, `UserExceptionType.AccountFull` or `UserExceptionType.AccountExpired`. Determines which message is shown to the user.
   - `intervention_required` (required) - currently all of the UserExceptionTypes assume this is set to True and offer the user a way to clear the associated Sync Error by performing the appropriate action (e.g. successfully reauthorizing the Service Record's remote account)
   - `clear_group` - Clearing one error in a given clear_group clears all other errors in that group. Defaults to `type` if not specified.
+
+ServiceExceptions bearing UserExceptions are generally thrown during synchronization, but may also be generated in the Authorize() function (present in services that use UsernamePassword authentication). These errors are passed to the front-end JS for further case-specific handling (e.g. the TrainingPeaks non-premium account error).
 
 ### Exclusions
 
