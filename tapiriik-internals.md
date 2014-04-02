@@ -35,8 +35,9 @@ Representation of a Service Record, includes methods to retrieve and update conf
 
 ### Activity
 Representation of a single activity. Includes all raw activity data, summary statistics, metadata (timezone, type, etc.) and any data attached to it by the originating Service(s).
-  * `Stationary` - marks the activity as Stationary - must be set in either DownloadActivityList or DownloadActivity (see below)
-  * `ActivityType` (`Activity.Type`) - an enum of all the known types of activities. 
+  * `Stationary` - marks the activity as Stationary or not - must be set to True or False in either DownloadActivityList or DownloadActivity (see below)
+  * `GPS` - indicates that the activity has GPS data. Similar to `Stationary`, it must be set to True or False in DownloadActivityList or DownloadActivity
+  * `ActivityType` (`Activity.Type`) - what sort of activity this is (running, cycling, etc...)
   * `Device` (`Activity.Device`) - an object specifying the device where the activity data originated, if known (otherwise None)
     * `Serial` (`Activity.Device.Serial`) - the serial number of the device - must be an integer for proper behaviour in FIT and TCX export
     * `VersionMajor`/`VersionMinor` (`Activity.Device.VersionMajor`/`Activity.Device.VersionMinor`) - the version of the device. These correspond with TCX's VersionMajor and VersionMinor elements, and are represented as `Major.Minor` in FIT export (following Garmin's practice)
@@ -48,8 +49,8 @@ Representation of a single activity. Includes all raw activity data, summary sta
   * `Lap` (`Activity.Laps`) - representation of a single lap.
     * In the case of stationary activities without lap information, the `Laps` list must still be populated with a single lap. The statistics of said lap must be identical to the activity as a whole.
     * All laps must have a StartTime and EndTime. Ideally this would be "total time" (vs. moving time, in Lap.Stats.MovingTime), but can also represent moving time (in which case, Lap.Stats.MovingTime should still be set appropriately).
-    * `ActivityStatistics` also appear here (in `Lap.Stats`) - these statistics apply only to this lap (e.g. Distance should be the distance travelled between the StartTime and EndTime)
-    * `Waypoint` is a single data point in the lap - inserted chronologically into `Lap.Waypoints`. All `Waypoint`s must contain a `Timestamp` (datetime) and a `Type` (`WaypointType.xyz`). Laps do not need Waypoints - note the section on stationary activities.
+    * `ActivityStatistics` also appear here (in `Lap.Stats`) - these statistics apply only to this lap (e.g. Distance should be the distance travelled between the StartTime and EndTime of the lap)
+    * `Waypoint` is a single data point in the lap - inserted chronologically into `Lap.Waypoints`. All `Waypoint`s must contain a `Timestamp` (datetime) and a `Type` (`WaypointType.xyz`). Laps do not need Waypoints - note the section on Stationary activities.
       * They may additionally contain any combination of the following members (if not, the member will be `None`)
         * `Location` - an object containing at either a Latitude and Longitude (WGS84), an `Altitude` (m), or both. Not required, but currently if an activity has waypoints, at least one must contain a valid Lat/Lng.
         * `HR` - BPM
@@ -65,10 +66,15 @@ Representation of a single activity. Includes all raw activity data, summary sta
 Classes to support generation of their respective file formats from an Activity (`Dump(act)`) or creation of an Activity from an existing file (`Parse(data)`). Function signatures vary slightly.
 
 ## Stationary activities
-Stationary activities are handled in the same structures as regular activities. Stationary activities must be marked as such via `Activity.Stationary=[True|False]`. This will disable checks for minimum waypoint count (etc.) and is used by some services in determining the appropriate upload method. Activities should be marked as soon as possible (i.e. if it can be determined in `DownloadActivityList`), and must be set before the time the activity is sanity checked (after `DownloadActivity`). Otherwise, the flag should remain at the default state (`Stationary = None`) to allow effective coalescing when deduplicating activities.
 
-### Stationary vs. Non-GPS
-Unlike stationary activities, non-GPS activities can still have sensor data recorded in Waypoints (and therefore should not be flagged as Stationary). Services should be written to allow for uploading Waypoints without Location, although they may ignore such waypoints if the remote site does not support them (e.g. GPX export).
+Stationary activities do not have sensor data, just summary data. They are handled in the same structures as regular activities. Stationary activities must be marked as such via `Activity.Stationary=[True|False]`. This will disable checks for minimum waypoint count (etc.) and is used by some services in determining the appropriate upload method. Activities should be marked as soon as possible (i.e. if it can be determined in `DownloadActivityList`), and must be set before the time the activity is sanity checked (after `DownloadActivity`). Otherwise, the flag should remain at the default state (`Stationary = None`) to allow effective coalescing when deduplicating activities.
+
+If a service does not support stationary activities, set `ReceivesStationaryActivities = False`.
+
+### Non-GPS activities
+Unlike stationary activities, non-GPS (`activity.GPS = False`) activities can still have sensor data recorded in Waypoints (and therefore should not be flagged as Stationary). Services should be written to allow for uploading Waypoints without Location, although they may ignore such waypoints if the remote site does not support them (e.g. GPX export). 
+
+If the service does not support non-GPS activities, set `ReceivesNonGPSActivitiesWithOtherSensorData = False`.
 
 ## Picking the right Exception
 ### Errors
