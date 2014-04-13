@@ -44,3 +44,6 @@ While synchronization is possible without the timezone database being populated,
 * Automatic synchronization is currently tied to the payment subsystem - just head to `auth/_init_.py` and make `HasActivePayment(user)` always return True
 * You'll need to change the Strava OAuth return URL (the `redirect_uri` parameter of `UserAuthorizationURL` in strava.py) to match what your API credentials are set up for. Unfortunately (last time I checked) they don't allow localhost, so you may need to send the OAuth return to a different URL and manually replay said request against localhost.
 
+### Why does Service X appear/not appear when running locally?
+ * Some services are in the codebase but hidden on [tapiriik.com](https://tapiriik.com) because they are incomplete or not currently functional.
+ * Some sites require that I not make their integration code open-source (they live in the `private.tapiriik...` modules). If you wish to integrate with these services, please contact them directly.
