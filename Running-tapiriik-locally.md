@@ -4,7 +4,7 @@
 
 ## Installation
 
-1. Install [Vagrant](http://www.vagrantup.com)
+1. Install [Vagrant](http://www.vagrantup.com) and run `vagrant box add chef/ubuntu-13.10`
 2. Check out the tapiriik repo (the compressed archive will not do)
 3. From the repo root, run `vagrant up`
 4. Wait while a few hundred megabytes of virtual machine goodness is downloaded
