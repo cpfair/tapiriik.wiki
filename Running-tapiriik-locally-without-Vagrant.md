@@ -2,6 +2,7 @@
 * A computer (*nix preferred, but I've gotten it working on Windows too)
 * libxslt-dev + libxml2-dev **OR** a working install of the Python `lxml` package
 * MongoDB >=2.4
+* Redis
 * Python >=3.2 (with pip, of course)
 
 ### Setup
@@ -10,6 +11,6 @@
 3. Install the requirements via pip - `pip install -r requirements.txt`
 
 ### Startup
-1. Start `mongod`
+1. Start `mongod` and `redis-server`
 2. Run `python manage.py runserver` to start the web interface - you should now be able to navigate to [localhost:8000](http://localhost:8000) and marvel at your very own copy of tapiriik.com
 3. Run `python ./sync_worker.py` to start a synchronization worker (otherwise you'll only ever see "Queueing to Synchronize," and we know how fun *that* is)
