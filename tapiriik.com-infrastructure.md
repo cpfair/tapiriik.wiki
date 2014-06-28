@@ -44,7 +44,7 @@ Everything runs on top of Linode and DigitalOcean VPSes of various dimension. If
 
 # Lessons
 
-These are all things I learned while growing tapiriik from a service used by me alone, to what it is today. I wouldn't follow all of these tips for every service I wrote, but they're good to have in mind.
+These are all things I learned while growing tapiriik from a service used by me alone, running on a single tiny server, to what you see above. I wouldn't follow all of these tips for every service I write, but they're good to have in mind.
 
 - Don't assume your web front-end will always run on a single server inside a single process.
 - Don't assume anything will remain in the same memory space, file system, machine, LAN, or datacentre as anything else. It'll be a pain to fix these assumptions after the fact.
