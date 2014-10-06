@@ -3,6 +3,7 @@
 * libxslt-dev + libxml2-dev **OR** a working install of the Python `lxml` package
 * MongoDB >=2.4
 * Redis
+* RabbitMQ
 * Python >=3.2 (with pip, of course)
 
 ### Setup
@@ -11,6 +12,6 @@
 3. Install the requirements via pip - `pip install -r requirements.txt`
 
 ### Startup
-1. Start `mongod` and `redis-server`
+1. Start `mongod` and `redis-server` and `rabbitmq-server`
 2. Run `python manage.py runserver` to start the web interface - you should now be able to navigate to [localhost:8000](http://localhost:8000) and marvel at your very own copy of tapiriik.com
-3. Run `python ./sync_worker.py` to start a synchronization worker (otherwise you'll only ever see "Queueing to Synchronize," and we know how fun *that* is)
+3. Run `python ./sync_worker.py` to start a synchronization worker, and `python ./sync_scheduler.py` to start the scheduler (otherwise you'll only ever see "Queueing to Synchronize," and we know how fun *that* is)
