@@ -27,6 +27,12 @@
     cd /vagrant/
     python ./sync_worker.py
     ```
+and a synchronization scheduler:
+    ```
+    vagrant ssh
+    cd /vagrant/
+    python ./sync_scheduler.py
+    ```
 
 ## Configuration
 
