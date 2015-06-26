@@ -181,7 +181,7 @@ You should return a triple containing:
 - Extended Authorization dict - this will be made available in the Service Record (where it is stored varies on whether the user opted to save their credentials). The `CredentialStorage` class should be used when appropriate. If no extended authorization details are appropriate, omit this.
 
 ### `DownloadActivityList()`
-tapiriik operates with two different modes of synchronization: partial and exhaustive/full. If the `exhaustive` kwarg is set, this function should only return the most recent *n* activities for the given Service Record (common values for *n* are 50 and 25). The exact number returned in this case is not important, just that we are not enumerating thousands of activities over tens of pages, since new activities are only likely to appear in the recent past.
+tapiriik operates with two different modes of synchronization: partial and exhaustive/full. If the `exhaustive` kwarg is not set, this function should return only the most recent *n* activities for the given Service Record (common values for *n* are 50 and 25). The exact number returned in this case is not important, just that we are not enumerating thousands of activities over tens of pages, since new activities are only likely to appear in the recent past. If `exhaustive` is set, every activity in the account should be returned.
 
 The `Activity.ServiceData` member is available to store data like remote activity IDs. If set here, its value is made available (in the same member) in future calls to `DownloadActivity()`.
 
