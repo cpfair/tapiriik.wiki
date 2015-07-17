@@ -145,7 +145,7 @@ These methods update all the timestamps contained within the activity to reflect
 
 
 ## Deduplication
-The rules to deduplicate activities are described in `_accumulateActivities` - in short, activities with the same start times OR activities with start times within a defined leeway OR activities with the same start minute and second but a start hour varying by ± 38 hours are considered duplicates.
+The rules to deduplicate activities are described in `_accumulateActivities`. In short, if the activities have identical start times, or their start times are +/- 3 minutes, or their start times are +/- 30 seconds plus [-38, 38] hours and/or 30/-30 minutes (for TZ mistakes), and their activity types match (or are reasonably similar, e.g. MTB vs. Biking), then the activity is considered the same. Otherwise it will be re-uploaded.
 
 Once Activities are determined to be duplicate, their details are coalesced into a single Activity. In general, the first activity to be listed is given preference, with exceptions for...
 
