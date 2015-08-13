@@ -4,7 +4,7 @@
 * MongoDB >=2.6
 * Redis
 * RabbitMQ
-* Python >=3.2 (with pip, of course)
+* Python >=3.3 (with pip, of course)
 
 ## Setup
 1. Clone the repository to a directory of your choice (due to an unfortunate dependency that I should fix, the tarball won't work)
