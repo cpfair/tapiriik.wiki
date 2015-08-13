@@ -1,7 +1,7 @@
 ## Thing's you'll need
 * A computer (*nix preferred, but I've gotten it working on Windows too)
 * libxslt-dev + libxml2-dev **OR** a working install of the Python `lxml` package
-* MongoDB >=2.4
+* MongoDB >=2.6
 * Redis
 * RabbitMQ
 * Python >=3.2 (with pip, of course)
