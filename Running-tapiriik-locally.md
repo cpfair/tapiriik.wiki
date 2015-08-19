@@ -4,11 +4,10 @@
 
 ## Installation
 
-1. Install [Vagrant](http://www.vagrantup.com) and run `vagrant box add chef/ubuntu-13.10`
-2. Check out the tapiriik repo (the compressed archive will not do)
-3. From the repo root, run `vagrant up`
-4. Wait while a few hundred megabytes of virtual machine goodness is downloaded
-5. Take some time to customize the `local_settings.py` file created in `tapiriik/`. You'll need to fill in the API keys for services you wish to connect to.
+1. Check out the tapiriik repo (the compressed archive will not do)
+2. From the repo root, run `vagrant up`
+3. Wait while a few hundred megabytes of virtual machine goodness is downloaded
+4. Take some time to customize the `local_settings.py` file created in `tapiriik/`. You'll need to fill in the API keys for services you wish to connect to.
 
 ## Startup
 
