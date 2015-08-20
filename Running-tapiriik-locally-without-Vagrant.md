@@ -17,7 +17,7 @@
 
 Copy and paste :smile: 
 
-* `sudo apt-get install git pip3 mongodb redis-server rabbitmq-server libxslt-dev libxml2-dev python3-lxml python3-crypto`
+* `sudo apt-get install git python-pip mongodb redis-server rabbitmq-server libxslt-dev libxml2-dev python3-lxml python3-crypto`
 * `git clone https://github.com/cpfair/tapiriik.git`
 * `cd tapiriik`
 * `sudo pip3 install -r requirements.txt`
