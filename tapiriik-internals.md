@@ -4,7 +4,7 @@
 - **Service Record**/**Connection**: An object representing a user's connection to a Service.
 - **Activity**: A fitness activity. 
 - **Non-GPS Activity**: an activity without GPS data
-- **Stationary Activity**: an activity with statistical data, but no GPS track *or sensor data* (i.e. stationary activities a subset of non-GPS activities).
+- **Stationary Activity**: an activity with statistical data, but no GPS track *or sensor data* (i.e. stationary activities are a subset of non-GPS activities).
 - **Activity UID**: The unique ID of an activity. *NOT* used for deduplication, but is used to locally record activity presence on remote services.
 - **External ID**: An ID provided by a remote site.
 - **Extended Authorization** vs **Authorization**: Authorization is for storing regular authorization data, Extended Authorization is for storing data the user must opt-in to remember (i.e. passwords).
